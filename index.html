@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Folio I — Good Morning, Love</title>
+  <style>
+    :root {
+      --parchment: #EDE5D6;
+      --parchment-deep: #E2D7C3;
+      --espresso: #241C18;
+      --ink-soft: rgba(36, 28, 24, 0.74);
+      --sage: #5C6B5B;
+      --plum: #8A5A60;
+      --rule: rgba(36, 28, 24, 0.16);
+      --rule-strong: rgba(36, 28, 24, 0.36);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--parchment);
+      color: var(--espresso);
+      font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      touch-action: none;
+    }
+
+    /* Subtle paper grain & deckled vignette */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background:
+        radial-gradient(circle at 50% 46%, rgba(255, 252, 245, 0.22), rgba(36, 28, 24, 0.14) 100%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(36, 28, 24, 0.015) 0px,
+          rgba(36, 28, 24, 0.015) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+    }
+
+    #washCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Journal top header */
+    .journal-top {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top) + 10px);
+      left: max(18px, env(safe-area-inset-left) + 14px);
+      right: max(18px, env(safe-area-inset-right) + 14px);
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .folio-meta {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--sage);
+    }
+
+    .folio-title {
+      color: var(--espresso);
+      font-weight: 600;
+    }
+
+    .journal-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .chip-btn {
+      appearance: none;
+      background: rgba(237, 229, 214, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid var(--rule);
+      color: var(--espresso);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 7px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .chip-btn:hover, .chip-btn:focus-visible {
+      border-color: var(--espresso);
+      outline: none;
+    }
+
+    .chip-btn[aria-pressed="true"] {
+      background: var(--sage);
+      border-color: var(--sage);
+      color: var(--parchment);
+    }
+
+    /* Pressed-page letter sheet */
+    .page-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      display: grid;
+      place-items: center;
+      padding: 76px 22px 104px;
+      pointer-events: none;
+    }
+
+    .page-sheet {
+      width: min(560px, 100%);
+      padding: clamp(24px, 5vw, 42px) clamp(22px, 5vw, 40px);
+      background: rgba(237, 229, 214, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      box-shadow:
+        0 18px 44px rgba(36, 28, 24, 0.08),
+        inset 0 0 0 1px rgba(255, 252, 245, 0.45);
+      text-align: center;
+      transform-origin: center center;
+      transition:
+        opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .page-sheet.is-turning {
+      opacity: 0;
+      transform: translateX(-18px) rotate(-0.8deg) scale(0.985);
+    }
+
+    .date-stamp {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--plum);
+      margin-bottom: 12px;
+    }
+
+    .script-heading {
+      font-family: "Snell Roundhand", "Apple Chancery", "URW Chancery L", "Iowan Old Style", Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(1.9rem, 6.2vw, 3.1rem);
+      line-height: 1.15;
+      color: var(--espresso);
+      letter-spacing: -0.01em;
+    }
+
+    .ink-rule {
+      width: 68px;
+      height: 1px;
+      margin: 18px auto;
+      background: linear-gradient(90deg, transparent, var(--plum), transparent);
+    }
+
+    .letter-body {
+      font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      font-size: clamp(1.02rem, 2.9vw, 1.24rem);
+      line-height: 1.72;
+      color: var(--ink-soft);
+      max-width: 44ch;
+      margin: 0 auto;
+    }
+
+    .affirmation-line {
+      margin-top: 16px;
+      font-style: italic;
+      font-size: clamp(0.95rem, 2.5vw, 1.08rem);
+      color: var(--sage);
+    }
+
+    .closing-box {
+      margin-top: 24px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .closing-box.is-visible {
+      display: flex;
+    }
+
+    .press-btn {
+      appearance: none;
+      background: var(--parchment);
+      border: 1.5px solid var(--plum);
+      color: var(--espresso);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 12px 24px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.22s ease, color 0.22s ease, transform 0.2s ease;
+    }
+
+    .press-btn:hover, .press-btn:focus-visible {
+      background: var(--plum);
+      color: var(--parchment);
+      outline: none;
+    }
+
+    .press-btn.is-pressing {
+      background: var(--sage);
+      border-color: var(--sage);
+      color: var(--parchment);
+      transform: scale(0.97);
+    }
+
+    .press-meter {
+      width: min(220px, 72vw);
+      height: 3px;
+      background: var(--rule);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .press-meter > span {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: var(--plum);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    .replay-link {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: var(--sage);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      cursor: pointer;
+    }
+
+    /* Bottom folio footer */
+    .journal-bottom {
+      position: fixed;
+      left: max(18px, env(safe-area-inset-left) + 14px);
+      right: max(18px, env(safe-area-inset-right) + 14px);
+      bottom: max(16px, env(safe-area-inset-bottom) + 10px);
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      pointer-events: none;
+    }
+
+    .folio-dots {
+      display: flex;
+      justify-content: center;
+      gap: 9px;
+      pointer-events: auto;
+    }
+
+    .folio-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: 1px solid var(--rule-strong);
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .folio-dot[aria-current="true"] {
+      background: var(--plum);
+      border-color: var(--plum);
+      transform: scale(1.28);
+    }
+
+    .folio-bar {
+      width: 100%;
+      height: 2px;
+      background: var(--rule);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .folio-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: var(--sage);
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.1s linear;
+    }
+
+    .folio-caption {
+      display: flex;
+      justify-content: space-between;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--sage);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .page-sheet, .folio-dot, .chip-btn, .press-btn {
+        transition: opacity 0.2s ease !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="washCanvas" aria-hidden="true"></canvas>
+
+  <header class="journal-top">
+    <div class="folio-meta">
+      <span id="folioNum">01 / 07</span>
+      <span class="folio-title" id="folioStamp">MORNING</span>
+    </div>
+    <div class="journal-controls">
+      <button type="button" class="chip-btn" id="chimeBtn" aria-pressed="false">Chime: Off</button>
+      <button type="button" class="chip-btn" id="turnBtn">Turn Page</button>
+    </div>
+  </header>
+
+  <main class="page-stage">
+    <article class="page-sheet" id="pageSheet">
+      <p class="date-stamp" id="dateStamp">SPECIMEN NO. 01</p>
+      <h1 class="script-heading" id="scriptHeading"></h1>
+      <div class="ink-rule" aria-hidden="true"></div>
+      <p class="letter-body" id="letterBody"></p>
+      <p class="affirmation-line" id="affirmationLine"></p>
+
+      <div class="closing-box" id="closingBox">
+        <button type="button" class="press-btn" id="pressBtn" aria-pressed="false">Hold to press &amp; keep</button>
+        <div class="press-meter" aria-hidden="true"><span id="pressFill"></span></div>
+        <button type="button" class="replay-link" id="replayLink">Read from Folio I</button>
+      </div>
+    </article>
+  </main>
+
+  <footer class="journal-bottom">
+    <div class="folio-dots" id="folioDots" aria-label="Page selector"></div>
+    <div class="folio-bar" aria-hidden="true">
+      <div class="folio-bar-fill" id="folioBarFill"></div>
+    </div>
+    <div class="folio-caption">
+      <span id="navHint">Swipe or tap to turn</span>
+      <span id="pressedStatus">HERBARIUM</span>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // Easy-to-edit 7-scene pocket journal love letter.
+      const SCENES = [
+        {
+          num: '01 / 07',
+          stamp: 'MORNING',
+          specimen: 'SPECIMEN NO. 01 · FIRST LIGHT',
+          heading: 'Good morning, love.',
+          body: 'Before the day asks anything of you, I hope you feel a quiet warmth—the kind that comes from knowing you are deeply thought of.',
+          affirmation: 'You deserve gentle mornings, unhurried breath, and soft places to land.',
+          duration: 7.5,
+          freq: 261.63,
+          washColor: 'rgba(138, 90, 96, 0.14)',
+          stemCount: 3,
+          fold: 0.15
+        },
+        {
+          num: '02 / 07',
+          stamp: 'AFFECTION',
+          specimen: 'SPECIMEN NO. 02 · INK & PULSE',
+          heading: 'I love you so naturally.',
+          body: 'Not as a loud promise, but as a steady habit: in the way I look for you in a crowd and save the best stories for when we talk.',
+          affirmation: 'Loving you feels like the truest thing my heart has ever practiced.',
+          duration: 7.8,
+          freq: 293.66,
+          washColor: 'rgba(92, 107, 91, 0.15)',
+          stemCount: 4,
+          fold: 0.32
+        },
+        {
+          num: '03 / 07',
+          stamp: 'IMPORTANCE',
+          specimen: 'SPECIMEN NO. 03 · WEIGHT',
+          heading: 'You are irreplaceable to me.',
+          body: 'If you ever doubt how much space you hold in my life, remember that my days orient around your laughter, your voice, and your peace.',
+          affirmation: 'Your presence changes the weather of my world.',
+          duration: 8.0,
+          freq: 329.63,
+          washColor: 'rgba(138, 90, 96, 0.16)',
+          stemCount: 5,
+          fold: 0.48
+        },
+        {
+          num: '04 / 07',
+          stamp: 'TENDERNESS',
+          specimen: 'SPECIMEN NO. 04 · MARGIN NOTES',
+          heading: 'Every small part of you matters.',
+          body: 'The sleepy messages, the half-finished thoughts, the way you care when no one is keeping score—I press all of it between these pages.',
+          affirmation: 'You do not have to earn my care; it is already yours.',
+          duration: 7.8,
+          freq: 349.23,
+          washColor: 'rgba(92, 107, 91, 0.17)',
+          stemCount: 6,
+          fold: 0.62
+        },
+        {
+          num: '05 / 07',
+          stamp: 'SANCTUARY',
+          specimen: 'SPECIMEN NO. 05 · QUIET ROOT',
+          heading: 'You are my favorite home.',
+          body: 'No matter how noisy the outside gets, thinking of you brings me back to center. You are the calm I always want to return to.',
+          affirmation: 'I am proud of who you are and grateful to walk beside you.',
+          duration: 8.0,
+          freq: 392.00,
+          washColor: 'rgba(138, 90, 96, 0.15)',
+          stemCount: 7,
+          fold: 0.76
+        },
+        {
+          num: '06 / 07',
+          stamp: 'SEASONS',
+          specimen: 'SPECIMEN NO. 06 · UNFOLDING',
+          heading: 'I want every season with you.',
+          body: 'Rainy Sundays, bright mornings, slow errands, and new cities—I want to collect them all with your hand in mine.',
+          affirmation: 'Growing alongside you is my favorite future.',
+          duration: 8.0,
+          freq: 440.00,
+          washColor: 'rgba(92, 107, 91, 0.18)',
+          stemCount: 8,
+          fold: 0.90
+        },
+        {
+          num: '07 / 07',
+          stamp: 'FOREVER',
+          specimen: 'SPECIMEN NO. 07 · KEPT',
+          heading: 'I want to stay with you forever.',
+          body: 'Not just for the easy days, but for the long, loyal stretch of years where we still choose each other every single morning.',
+          affirmation: 'Today, tomorrow, and always—I am yours.',
+          duration: 18.0,
+          freq: 523.25,
+          washColor: 'rgba(138, 90, 96, 0.20)',
+          stemCount: 9,
+          fold: 1.0,
+          isClosing: true
+        }
+      ];
+
+      const canvas = document.getElementById('washCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const folioNum = document.getElementById('folioNum');
+      const folioStamp = document.getElementById('folioStamp');
+      const dateStamp = document.getElementById('dateStamp');
+      const scriptHeading = document.getElementById('scriptHeading');
+      const letterBody = document.getElementById('letterBody');
+      const affirmationLine = document.getElementById('affirmationLine');
+      const pageSheet = document.getElementById('pageSheet');
+      const closingBox = document.getElementById('closingBox');
+      const pressBtn = document.getElementById('pressBtn');
+      const pressFill = document.getElementById('pressFill');
+      const replayLink = document.getElementById('replayLink');
+      const turnBtn = document.getElementById('turnBtn');
+      const chimeBtn = document.getElementById('chimeBtn');
+      const folioDots = document.getElementById('folioDots');
+      const folioBarFill = document.getElementById('folioBarFill');
+      const navHint = document.getElementById('navHint');
+      const pressedStatus = document.getElementById('pressedStatus');
+
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let sceneIndex = 0;
+      let elapsed = 0;
+      let lastTime = performance.now();
+      let isPressing = false;
+      let pressProgress = 0;
+      let keptForever = false;
+
+      // Optional Web Audio gentle botanical chime
+      let audioCtx = null;
+      let chimeOn = false;
+
+      function playChime(freq) {
+        if (!chimeOn) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        try {
+          if (!audioCtx) audioCtx = new AudioCtx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.036, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 1.85);
+        } catch (_) {}
+      }
+
+      chimeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        chimeOn = !chimeOn;
+        chimeBtn.setAttribute('aria-pressed', String(chimeOn));
+        chimeBtn.textContent = chimeOn ? 'Chime: On' : 'Chime: Off';
+        if (chimeOn) playChime(SCENES[sceneIndex].freq);
+      });
+
+      // Pollen / firefly motes
+      const motes = Array.from({ length: 42 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.1 + Math.random() * 2.1,
+        vx: (Math.random() - 0.5) * 0.00025,
+        vy: -(0.00018 + Math.random() * 0.00035),
+        phase: Math.random() * Math.PI * 2,
+        warm: Math.random() > 0.45
+      }));
+
+      // Watercolor blooms
+      const blooms = Array.from({ length: 6 }, (_, i) => ({
+        x: 0.14 + (i % 3) * 0.36,
+        y: 0.22 + Math.floor(i / 3) * 0.52,
+        radius: 90 + (i % 3) * 48,
+        phase: i * 1.15
+      }));
+
+      const dotButtons = SCENES.map((scene, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'folio-dot';
+        btn.setAttribute('aria-label', `Open ${scene.num} ${scene.stamp}`);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          goToScene(idx);
+        });
+        folioDots.appendChild(btn);
+        return btn;
+      });
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resize, { passive: true });
+      resize();
+
+      function goToScene(index, shouldPlay = true) {
+        sceneIndex = ((index % SCENES.length) + SCENES.length) % SCENES.length;
+        elapsed = 0;
+        const scene = SCENES[sceneIndex];
+
+        pageSheet.classList.add('is-turning');
+        window.setTimeout(() => {
+          document.title = `${scene.num} — ${scene.heading}`;
+          folioNum.textContent = scene.num;
+          folioStamp.textContent = scene.stamp;
+          dateStamp.textContent = scene.specimen;
+          scriptHeading.textContent = scene.heading;
+          letterBody.textContent = scene.body;
+          affirmationLine.textContent = scene.affirmation;
+
+          closingBox.classList.toggle('is-visible', Boolean(scene.isClosing));
+          navHint.textContent = scene.isClosing ? 'Hold to press & keep' : 'Swipe or tap to turn';
+
+          dotButtons.forEach((b, i) => b.setAttribute('aria-current', i === sceneIndex ? 'true' : 'false'));
+          pageSheet.classList.remove('is-turning');
+        }, prefersReduced ? 0 : 180);
+
+        if (shouldPlay) playChime(scene.freq);
+      }
+
+      turnBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goToScene(sceneIndex + 1);
+      });
+
+      replayLink.addEventListener('click', (e) => {
+        e.stopPropagation();
+        keptForever = false;
+        pressProgress = 0;
+        pressFill.style.transform = 'scaleX(0)';
+        pressedStatus.textContent = 'HERBARIUM';
+        goToScene(0);
+      });
+
+      const startPress = (e) => {
+        e.stopPropagation();
+        isPressing = true;
+        pressBtn.classList.add('is-pressing');
+        pressBtn.setAttribute('aria-pressed', 'true');
+        if (chimeOn) playChime(659.25);
+      };
+
+      const stopPress = (e) => {
+        if (e) e.stopPropagation();
+        isPressing = false;
+        pressBtn.classList.remove('is-pressing');
+        pressBtn.setAttribute('aria-pressed', 'false');
+      };
+
+      pressBtn.addEventListener('pointerdown', startPress);
+      window.addEventListener('pointerup', stopPress);
+      window.addEventListener('pointercancel', stopPress);
+
+      // Touch swipe & tap page-turn
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchStartTime = 0;
+
+      window.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        touchStartX = e.clientX;
+        touchStartY = e.clientY;
+        touchStartTime = performance.now();
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (e.target.closest('button')) return;
+        const dx = e.clientX - touchStartX;
+        const dy = e.clientY - touchStartY;
+        const dt = performance.now() - touchStartTime;
+
+        if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          goToScene(dx < 0 ? sceneIndex + 1 : sceneIndex - 1);
+          return;
+        }
+        if (dt < 340 && Math.hypot(dx, dy) < 16 && sceneIndex < SCENES.length - 1) {
+          goToScene(sceneIndex + 1);
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ') {
+          e.preventDefault();
+          goToScene(sceneIndex + 1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goToScene(sceneIndex - 1);
+        }
+      });
+
+      function drawWatercolorBlooms(t, scene) {
+        for (const b of blooms) {
+          const pulse = Math.sin(t * 0.45 + b.phase) * 14;
+          const cx = b.x * width;
+          const cy = b.y * height;
+          const r = Math.max(40, b.radius + pulse);
+          const grad = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+          grad.addColorStop(0, scene.washColor);
+          grad.addColorStop(1, 'rgba(237, 229, 214, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawContourLines(t, scene, progress) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(36, 28, 24, 0.11)';
+        ctx.lineWidth = 1;
+        const fold = scene.fold * (0.65 + progress * 0.35);
+        for (let i = 0; i < 3; i++) {
+          const baseY = height * (0.18 + i * 0.32);
+          ctx.beginPath();
+          for (let x = 0; x <= width; x += 18) {
+            const nx = x / Math.max(1, width);
+            const y = baseY + Math.sin(nx * Math.PI * 2 + t * 0.45 + i) * 14 * fold;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPressedHerbStem(baseX, baseY, heightLen, angle, sway, leafCount, bloomAmt, tint) {
+        ctx.save();
+        ctx.translate(baseX, baseY);
+        ctx.rotate(angle + sway);
+
+        // Ink stem
+        ctx.strokeStyle = 'rgba(36, 28, 24, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(8, -heightLen * 0.5, 0, -heightLen * bloomAmt);
+        ctx.stroke();
+
+        // Pressed leaves along stem
+        for (let i = 1; i <= leafCount; i++) {
+          const frac = (i / (leafCount + 1)) * bloomAmt;
+          const ly = -heightLen * frac;
+          const side = i % 2 === 0 ? 1 : -1;
+          const leafLen = (16 + (i % 3) * 7) * Math.min(1, bloomAmt * 1.3);
+
+          ctx.save();
+          ctx.translate(0, ly);
+          ctx.rotate(side * 0.58);
+          ctx.fillStyle = tint;
+          ctx.strokeStyle = 'rgba(36, 28, 24, 0.36)';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.ellipse(side * leafLen * 0.5, 0, leafLen * 0.55, leafLen * 0.22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function drawBotanicals(t, scene, progress) {
+        const bloomAmt = Math.min(1, 0.22 + progress * 0.9 + pressProgress * 0.25);
+        const count = scene.stemCount;
+
+        for (let i = 0; i < count; i++) {
+          const isLeft = i % 2 === 0;
+          const tier = Math.floor(i / 2);
+          const x = isLeft ? width * (0.07 + tier * 0.03) : width * (0.93 - tier * 0.03);
+          const y = height * (0.92 - (tier % 2) * 0.08);
+          const dir = isLeft ? 0.34 : -0.34;
+          const sway = Math.sin(t * 0.75 + i * 1.1) * 0.04;
+          const len = Math.min(height * 0.36, 240) * (0.72 + (i % 3) * 0.14);
+          const tint = i % 2 === 0 ? 'rgba(92, 107, 91, 0.42)' : 'rgba(138, 90, 96, 0.34)';
+          drawPressedHerbStem(x, y, len, dir, sway, 4 + (i % 3), bloomAmt, tint);
+        }
+      }
+
+      function drawMotes(t) {
+        for (const m of motes) {
+          m.x += m.vx + Math.sin(t * 0.5 + m.phase) * 0.00012;
+          m.y += m.vy;
+          if (m.y < -0.04) {
+            m.y = 1.04;
+            m.x = Math.random();
+          }
+          const alpha = 0.22 + 0.25 * Math.sin(t * 1.8 + m.phase);
+          ctx.fillStyle = m.warm
+            ? `rgba(138, 90, 96, ${alpha})`
+            : `rgba(92, 107, 91, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(m.x * width, m.y * height, m.r + (keptForever ? 0.6 : 0), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function frame(now) {
+        const dt = Math.min(0.08, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const scene = SCENES[sceneIndex];
+        elapsed += prefersReduced ? dt * 0.25 : dt;
+        const progress = Math.min(1, elapsed / scene.duration);
+        const t = now / 1000;
+
+        if (scene.isClosing) {
+          if (isPressing) {
+            pressProgress = Math.min(1, pressProgress + dt * 0.55);
+          } else if (!keptForever) {
+            pressProgress = Math.max(0, pressProgress - dt * 0.25);
+          }
+          pressFill.style.transform = `scaleX(${pressProgress})`;
+          if (pressProgress >= 1 && !keptForever) {
+            keptForever = true;
+            pressedStatus.textContent = 'KEPT FOREVER';
+            pressBtn.textContent = 'Pressed & kept';
+            if (chimeOn) playChime(783.99);
+          }
+        }
+
+        ctx.clearRect(0, 0, width, height);
+        drawWatercolorBlooms(t, scene);
+        drawContourLines(t, scene, progress);
+        drawBotanicals(t, scene, progress);
+        drawMotes(t);
+
+        folioBarFill.style.transform = `scaleX(${progress})`;
+
+        if (!scene.isClosing && elapsed >= scene.duration) {
+          goToScene(sceneIndex + 1);
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      goToScene(0, false);
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
